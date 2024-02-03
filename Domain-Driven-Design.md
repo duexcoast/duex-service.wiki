@@ -4,7 +4,7 @@ This document outlines the considerations for the organization of our data
 models, and the organization of functionality across the application, business 
 and foundation layers of our project.
 
-## Data models
+# Data models
 
 In the business layer we organize our data models around the business domains we 
 have identified. To begin with, we have:
@@ -43,7 +43,7 @@ We are performing validation at the application layer.
 
 XXX
 
-### Representing CRUD in our models
+## Representing CRUD in our models
 
 Taking the example of our `User` model, we first have the type `User`, 
 containing all of the fields a User needs across both our application and the 
@@ -85,7 +85,7 @@ require an `ID`, `PasswordHash`, `Enabled`, `DateCreated`, and `DateUpdated`
 field. Explicitly spelling out the dependencies needed for a given operation 
 goes a long way in simplifying our mental model.
 
-### Representing NULL in Go
+## Representing NULL in Go
 
 While our storage layer will have the concept of `NULL`, representing the actual 
 absence of a value - there is no direct equivalent in Go. Go does have the 
@@ -121,7 +121,7 @@ This also allows us to initialize an `UpdateUser` struct, and only selectively
 update the fields we supply on initialization, with all others remaining 
 unchanged.
 
-### Naming
+## Naming
 
 In each domain, we want to have the name of the main data model be the same as 
 the package name. For example, `package user` contains the data model for type 
@@ -133,7 +133,7 @@ users, and have chosen the name `Core` (e.g., the *core* API).
 
 XXX
 
-## Domain API
+# Domain API
 
 Each core business domain defines it's data models, and creates an API through 
 which they can be accessed. For the user domain, the API is contained in the 
@@ -169,7 +169,7 @@ logic in this storage layer. We *trust all inputs* at this point. Validation has
 already happened. The only job of the storage layer here is to make the 
 necessary calls to the database.
 
-### API methods accept models, not IDs
+## API methods accept models, not IDs
 
 Lets look at the signature for the `Update` method:
 
@@ -195,7 +195,7 @@ supply a `User`. This means that the App layer must first check if that user is
 valid (does the user exist?), and this goes back to our delegation of 
 responsibilities: the App layer is responsible for validation.
 
-### API design
+## API design
 
 We can once again look at the core API in `package user` to see instructive 
 design decisions. Looking at the methods in our storage API, we can see some 
@@ -205,14 +205,14 @@ naming conventions:
 - We then have separate methods for querying a user by different fields, all 
 following the same convention: `QueryBy$X`.
 
-### Querying
+## Querying
 
 Anytime we have a method that returns a collection, we need to implement paging. 
 Without paging we will run out of memory and crash our server, overload our 
 available network bandwidth, and potentially cause cascading failures once our 
 dataset gets too large.
 
-#### Filtering Collections
+### Filtering Collections
 
 We also want to implement filtering and ordering when querying a collection. In 
 order to implement filtering we create a `QueryFilter` struct containing the 
@@ -234,7 +234,7 @@ zero values and `NULL` values.
 - We implement methods for each field (with the field as the method parameter), 
 to allow us to set the `QueryFilter` object with the appropriate data. 
 
-#### Ordering Collections
+### Ordering Collections
 
 When we receive an API call to the route `/users`, the desired filtering and 
 ordering is delivered as a query string parameter in the URL. Something in the 
