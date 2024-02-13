@@ -6,6 +6,33 @@ and foundation layers of our project.
 
 # Data models
 
+## Models are not shared across program boundaries
+
+Each layer of our program defines its own data models. This means that the App 
+layer has its own models, the core domain APIs in the business layer have their 
+own models and the storage packages built underneath the core domain APIs in the 
+define their own models as well.
+
+We can't share models across program boundaries, because each boundary has to 
+define for itself how data moves in and out across the boundary. We will thus be 
+marshalling our models every time we move between layers, maintaining separation 
+and giving each layer the flexibility to deal with the data in a way that suits 
+the needs of the layer, while still achieving interoperability across layers.
+
+This clean separation of models is crucial because the requirements of the data 
+models are different at each layer. In our storage layer we may need struct tags 
+for marshalling the structs to the correct rows in the database - we don't want 
+to leak this implementation detail across layers, even if the fields in the 
+model are exactly equivalent to those in the core domain API package. 
+
+Additionally, even though the field names might be the same across layers, the 
+types will be different. In the storage layer, we use specific types required to 
+marshal data in and out of the database, such as the Nullable types provided by 
+package `database/sql`.
+
+
+## Core domain business models
+
 In the business layer we organize our data models around the business domains we 
 have identified. To begin with, we have:
 
@@ -31,6 +58,9 @@ build Views within the database, separate tables derived from existing tables,
 that we will use for this purpose. This represents a compromise between our 
 design goal of independence between domains and an engineering priority of 
 getting things done. Thus, "*we'll get back to it*".
+
+By keeping isolation between our domains, we allow the storage layer 
+implementation to be different for each domain. 
 
 XXX
 
@@ -85,7 +115,7 @@ require an `ID`, `PasswordHash`, `Enabled`, `DateCreated`, and `DateUpdated`
 field. Explicitly spelling out the dependencies needed for a given operation 
 goes a long way in simplifying our mental model.
 
-## Representing NULL in Go
+## Representing `NULL` in Go
 
 While our storage layer will have the concept of `NULL`, representing the actual 
 absence of a value - there is no direct equivalent in Go. Go does have the 
@@ -212,7 +242,7 @@ Without paging we will run out of memory and crash our server, overload our
 available network bandwidth, and potentially cause cascading failures once our 
 dataset gets too large.
 
-### Filtering Collections
+### Filtering collections
 
 We also want to implement filtering and ordering when querying a collection. In 
 order to implement filtering we create a `QueryFilter` struct containing the 
@@ -234,7 +264,7 @@ zero values and `NULL` values.
 - We implement methods for each field (with the field as the method parameter), 
 to allow us to set the `QueryFilter` object with the appropriate data. 
 
-### Ordering Collections
+### Ordering collections
 
 When we receive an API call to the route `/users`, the desired filtering and 
 ordering is delivered as a query string parameter in the URL. Something in the 
@@ -248,3 +278,26 @@ the URL query string and constructs an `order.By` struct if the input is valid.
 Both ordering and filtering are data-driven operations, and are are used by the 
 App layer. The `order.By` and `user.QueryFilter` objects are constructed in the 
 App layer, and passed into the core user API as parameters on query methods.
+
+## Allowed core dependencies
+
+In our core business API for `package product`, we taken in a `*user.Core`. This 
+is allowed, because the data model for `Product` has a `UserID` field. This is 
+the rule that helps us decide what's allowed: is the relationship specified in 
+the data model?
+
+We could not, on the other hand, have a `*product.Core` in our `*user.Core`, 
+because there is no relationship relfected in the data model for type `User`: a 
+`User` does not have a `ProductID`.
+
+# View based domains
+
+These domains are usually for reports. Reports are aggregations of data. While 
+we could store this data in it's own table and still maintain firewalls between 
+domains if we build an eventing system, we are going to cheat for the time being 
+and use DB Views.
+
+Some of our APIs will be based off a derived View in the storage layer, rather 
+than a table. While these are still core APIs, we place these domains under the 
+`cview` directory (core view) just to help with maintaining an accurate mental 
+model.
